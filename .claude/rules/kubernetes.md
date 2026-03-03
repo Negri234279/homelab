@@ -1,0 +1,11 @@
+---
+globs: ["kubernetes/**/*.yml", "kubernetes/**/*.yaml"]
+---
+- Los manifiestos deben ser compatibles con Flux CD v2
+- HelmRelease debe especificar `chart.spec.version` pinneada
+- Usa `Kustomization` de Flux (no kustomize standalone) para organizar deploys
+- Traefik v3: usa `IngressRoute` y `Middleware` CRDs
+- cert-manager: `Certificate` resources con `issuerRef` apuntando al ClusterIssuer de Let's Encrypt
+- Siempre especifica `resources.requests` y `resources.limits` (RPi5 tiene recursos limitados)
+- Imágenes: verifica que soporten `linux/arm64`
+- Namespaces explícitos en cada recurso

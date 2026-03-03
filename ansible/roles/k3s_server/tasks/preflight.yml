@@ -1,0 +1,32 @@
+---
+- name: Preflight | Assert ARM64
+  ansible.builtin.assert:
+    that:
+      - ansible_architecture == "aarch64"
+    fail_msg: "k3s_server requiere arquitectura ARM64 (aarch64)"
+
+- name: Preflight | Assert swap is disabled
+  ansible.builtin.assert:
+    that:
+      - ansible_swaptotal_mb == 0
+    fail_msg: >
+      Swap está activo ({{ ansible_swaptotal_mb }} MB).
+      Ejecuta el rol 'common' primero o deshabilita swap manualmente.
+
+- name: Preflight | Check required kernel modules
+  ansible.builtin.shell:
+    cmd: lsmod | grep -q "^{{ item }}"
+  loop:
+    - br_netfilter
+    - overlay
+  become: true
+  register: module_check
+  failed_when: false
+  changed_when: false
+
+- name: Preflight | Assert kernel modules loaded
+  ansible.builtin.assert:
+    that:
+      - item.rc == 0
+    fail_msg: "Módulo del kernel '{{ item.item }}' no está cargado. Ejecuta el rol 'common' primero."
+  loop: "{{ module_check.results }}"

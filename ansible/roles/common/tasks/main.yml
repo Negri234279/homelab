@@ -1,0 +1,24 @@
+---
+- name: Common | Validate OS
+  ansible.builtin.assert:
+    that:
+      - ansible_os_family == "Debian"
+      - ansible_architecture == "aarch64"
+    fail_msg: "Este rol requiere Debian/Ubuntu en ARM64"
+    success_msg: "OS validado: {{ ansible_distribution }} {{ ansible_distribution_version }} ({{ ansible_architecture }})"
+
+- name: Common | Packages
+  ansible.builtin.import_tasks: packages.yml
+  tags: [packages]
+
+- name: Common | Kernel modules & sysctl
+  ansible.builtin.import_tasks: kernel.yml
+  tags: [kernel]
+
+- name: Common | SSH hardening
+  ansible.builtin.import_tasks: ssh_hardening.yml
+  tags: [ssh, hardening]
+
+- name: Common | Firewall (UFW)
+  ansible.builtin.import_tasks: firewall.yml
+  tags: [firewall, hardening]

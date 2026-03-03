@@ -1,0 +1,43 @@
+---
+# ── k3s versión ───────────────────────────────────────────────────────────────
+# Revisa: https://github.com/k3s-io/k3s/releases
+k3s_version: "v1.35.1+k3s1"
+k3s_arch: "arm64"
+
+# ── Configuración del servidor ────────────────────────────────────────────────
+k3s_server_config:
+  # Deshabilitar Traefik builtin — lo gestionamos con Flux
+  disable:
+    - traefik
+    - servicelb
+  # TLS SANs adicionales (dominio local, IP)
+  tls-san:
+    - "192.168.1.7"
+    - "rpi5.local"
+    - "kubernetes.local"
+  # Flannel backend (VXLAN es el default; usa "none" si tienes Cilium/Calico)
+  flannel-backend: "vxlan"
+  # Rutas de datos
+  data-dir: "/var/lib/rancher/k3s"
+  # Kubeconfig permisos (readable por el usuario que ejecuta kubectl)
+  write-kubeconfig-mode: "0644"
+  # Habilitar metrics-server
+  disable-cloud-controller: true
+  # Etcd embebido (single-node; cambiar a cluster-init: true para HA)
+  cluster-init: false
+# ── SSH: acceso remoto (desde el exterior vía router) ────────────────────────────
+# negri-remote puede conectar desde cualquier IP (incluyendo exterior)
+# negri solo puede conectar desde la LAN (definido en group_vars/all.yml)
+ssh_global_users:
+  - negri-remote
+
+# La clave pública de negri-remote está en:
+#   inventory/group_vars/k3s_server/vault.yml  (cifrado con ansible-vault)
+# ── Firewall: puertos extra para el server ────────────────────────────────────
+k3s_server_firewall_ports:
+  - { port: "6443", proto: "tcp", comment: "k3s API server" }
+  - { port: "10250", proto: "tcp", comment: "kubelet metrics" }
+  - { port: "8472", proto: "udp", comment: "Flannel VXLAN" }
+  - { port: "51820", proto: "udp", comment: "Flannel WireGuard IPv4" }
+  - { port: "2379:2380", proto: "tcp", comment: "etcd (HA)" }
+  - { port: "30000:32767", proto: "tcp", comment: "NodePort range" }

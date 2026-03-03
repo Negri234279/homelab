@@ -1,0 +1,20 @@
+---
+# Flux Kustomization — aplica configuraciones post-install (ClusterIssuers, Middlewares).
+# Depende de infrastructure-controllers para que los CRDs de cert-manager y Traefik existan.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure-configs
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  timeout: 5m
+  dependsOn:
+    - name: infrastructure-controllers
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./kubernetes/infrastructure/configs
+  prune: true
+  wait: true

@@ -1,0 +1,23 @@
+---
+# ClusterIssuer STAGING — usa esto primero para verificar que DNS-01 funciona.
+# Let's Encrypt staging tiene rate limits muy altos y los certs NO son de confianza
+# (el browser mostrará advertencia). Perfecto para testing.
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: letsencrypt-staging
+spec:
+  acme:
+    server: https://acme-staging-v02.api.letsencrypt.org/directory
+    email: admin@negri.es  # ← cambia a tu email real
+    privateKeySecretRef:
+      name: letsencrypt-staging-account-key
+    solvers:
+      - dns01:
+          cloudflare:
+            apiTokenSecretRef:
+              name: cloudflare-api-token
+              key: api-token
+        selector:
+          dnsZones:
+            - "negri.es"

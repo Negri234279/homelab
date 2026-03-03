@@ -1,0 +1,36 @@
+---
+- name: Restart sshd
+  listen: "restart sshd"
+  ansible.builtin.systemd:
+    name: ssh
+    state: restarted
+    daemon_reload: true
+  become: true
+
+- name: Restart ufw
+  listen: "restart ufw"
+  ansible.builtin.systemd:
+    name: ufw
+    state: restarted
+  become: true
+
+- name: Reload sysctl
+  listen: "reload sysctl"
+  ansible.builtin.command:
+    cmd: sysctl --system
+  become: true
+  changed_when: true
+
+- name: Restart ntp
+  listen: "restart ntp"
+  ansible.builtin.systemd:
+    name: ntp
+    state: restarted
+  become: true
+
+- name: Restart fail2ban
+  listen: "restart fail2ban"
+  ansible.builtin.systemd:
+    name: fail2ban
+    state: restarted
+  become: true

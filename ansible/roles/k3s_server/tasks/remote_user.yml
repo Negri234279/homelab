@@ -1,0 +1,44 @@
+---
+- name: Remote user | Validar que la clave pública está definida
+  ansible.builtin.assert:
+    that:
+      - remote_access_user_ssh_pubkey is defined
+      - remote_access_user_ssh_pubkey | length > 0
+    fail_msg: >
+      'remote_access_user_ssh_pubkey' no está definida.
+      Configúrala en inventory/group_vars/k3s_server/vault.yml
+      y cifra el archivo con ansible-vault.
+
+- name: Remote user | Crear grupo para el usuario remoto
+  ansible.builtin.group:
+    name: "{{ remote_access_user }}"
+    state: present
+  become: true
+
+- name: Remote user | Crear usuario {{ remote_access_user }}
+  ansible.builtin.user:
+    name: "{{ remote_access_user }}"
+    group: "{{ remote_access_user }}"
+    groups: "{{ remote_access_user_groups }}"
+    shell: "{{ remote_access_user_shell }}"
+    create_home: true
+    state: present
+  become: true
+
+- name: Remote user | Crear directorio .ssh
+  ansible.builtin.file:
+    path: "/home/{{ remote_access_user }}/.ssh"
+    state: directory
+    owner: "{{ remote_access_user }}"
+    group: "{{ remote_access_user }}"
+    mode: "0700"
+  become: true
+
+- name: Remote user | Instalar clave pública autorizada
+  ansible.builtin.copy:
+    dest: "/home/{{ remote_access_user }}/.ssh/authorized_keys"
+    content: "{{ remote_access_user_ssh_pubkey }}\n"
+    owner: "{{ remote_access_user }}"
+    group: "{{ remote_access_user }}"
+    mode: "0600"
+  become: true

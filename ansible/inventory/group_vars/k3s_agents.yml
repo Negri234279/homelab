@@ -1,0 +1,11 @@
+---
+# ── k3s agentes comparten la misma versión que el server ─────────────────────
+k3s_version: "v1.35.1+k3s1"
+k3s_arch: "arm64"
+
+# ── Firewall: puertos para agentes ───────────────────────────────────────────
+k3s_agent_firewall_ports:
+  - { port: "10250", proto: "tcp", comment: "kubelet metrics" }
+  - { port: "8472", proto: "udp", comment: "Flannel VXLAN" }
+  - { port: "51820", proto: "udp", comment: "Flannel WireGuard IPv4" }
+  - { port: "30000:32767", proto: "tcp", comment: "NodePort range" }

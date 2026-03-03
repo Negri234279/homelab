@@ -1,0 +1,35 @@
+# Configuración SOPS para cifrar secrets del repo.
+# Docs: https://github.com/getsops/sops
+#
+# Instalación age:
+#   # Linux/WSL
+#   curl -Lo age.tar.gz https://github.com/FiloSottile/age/releases/latest/download/age-v1.1.1-linux-amd64.tar.gz
+#   tar xf age.tar.gz && sudo mv age/age* /usr/local/bin/
+#
+#   # Generar clave
+#   mkdir -p ~/.config/sops/age
+#   age-keygen -o ~/.config/sops/age/keys.txt
+#
+# Cifrar:
+#   sops --encrypt --in-place kubernetes/infrastructure/configs/cert-manager/cloudflare-secret.yaml
+#
+# Descifrar (Flux usa SOPS operator — ver https://fluxcd.io/docs/guides/mozilla-sops/):
+#   sops --decrypt kubernetes/infrastructure/configs/cert-manager/cloudflare-secret.yaml
+#
+# Para que Flux descifre automáticamente:
+#   kubectl create secret generic sops-age \
+#     --namespace=flux-system \
+#     --from-file=age.agekey=$HOME/.config/sops/age/keys.txt
+#
+#   Luego añade a cada Flux Kustomization:
+#     decryption:
+#       provider: sops
+#       secretRef:
+#         name: sops-age
+creation_rules:
+  - path_regex: kubernetes/.*secret.*\.yaml$
+    age: >-
+      REEMPLAZA_CON_TU_PUBLIC_KEY_AGE
+  - path_regex: kubernetes/.*vault.*\.yaml$
+    age: >-
+      REEMPLAZA_CON_TU_PUBLIC_KEY_AGE

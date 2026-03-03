@@ -1,0 +1,19 @@
+---
+# Defaults sobreescribibles por group_vars o host_vars
+timezone: "Europe/Madrid"
+ssh_port: 22
+ssh_permit_root_login: "no"
+ssh_password_authentication: "no"
+ssh_allowed_users: "negri"  # fallback si no se usan las listas de abajo
+# Usuarios que solo pueden conectar desde la red local (user@LAN)
+ssh_local_only_users: []
+# Usuarios que pueden conectar desde cualquier origen (user@*)
+ssh_global_users: []
+# Patrón de red local para SSH (usado en AllowUsers user@<patron>)
+local_network_pattern: "192.168.1.*"
+common_packages: []
+sysctl_settings: {}
+kernel_modules: []
+ntp_servers:
+  - 0.pool.ntp.org
+  - 1.pool.ntp.org

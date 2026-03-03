@@ -1,0 +1,18 @@
+---
+# Flux Kustomization — instala los controllers (HelmReleases) de infraestructura.
+# apps depende de este. Usa wait: true para asegurar que los CRDs estén listos.
+apiVersion: kustomize.toolkit.fluxcd.io/v1
+kind: Kustomization
+metadata:
+  name: infrastructure-controllers
+  namespace: flux-system
+spec:
+  interval: 1h
+  retryInterval: 1m
+  timeout: 10m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+  path: ./kubernetes/infrastructure/controllers
+  prune: true
+  wait: true  # espera a que cert-manager y Traefik estén Ready antes de continuar

@@ -1,0 +1,61 @@
+---
+- name: Packages | Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  become: true
+
+- name: Packages | Upgrade all packages
+  ansible.builtin.apt:
+    upgrade: safe
+  become: true
+
+- name: Packages | Install base packages
+  ansible.builtin.apt:
+    name: "{{ common_packages }}"
+    state: present
+  become: true
+
+- name: Packages | Set timezone
+  community.general.timezone:
+    name: "{{ timezone }}"
+  become: true
+
+- name: Packages | Configure NTP servers
+  ansible.builtin.template:
+    src: ntp.conf.j2
+    dest: /etc/ntp.conf
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart ntp
+  when: "'ntp' in common_packages"
+
+- name: Packages | Enable unattended-upgrades
+  ansible.builtin.systemd:
+    name: unattended-upgrades
+    enabled: true
+    state: started
+  become: true
+
+- name: Packages | Disable swap (required for k8s)
+  ansible.builtin.command:
+    cmd: swapoff -a
+  become: true
+  changed_when: false
+
+- name: Packages | Remove swap from /etc/fstab
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#].*\s+swap\s+.*)$'
+    replace: '# \1'
+  become: true
+
+- name: Packages | Disable swap service (dphys-swapfile on RPi OS)
+  ansible.builtin.systemd:
+    name: dphys-swapfile
+    enabled: false
+    state: stopped
+  become: true
+  failed_when: false

@@ -1,0 +1,60 @@
+---
+- name: Configure | Write k3s config
+  ansible.builtin.template:
+    src: k3s-config.yaml.j2
+    dest: "{{ k3s_config_dir }}/config.yaml"
+    owner: root
+    group: root
+    mode: "0600"
+  become: true
+  notify: restart k3s
+
+- name: Configure | Install systemd service
+  ansible.builtin.template:
+    src: k3s.service.j2
+    dest: /etc/systemd/system/k3s.service
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+  notify: restart k3s
+
+- name: Configure | Enable and start k3s
+  ansible.builtin.systemd:
+    name: k3s
+    enabled: true
+    state: started
+    daemon_reload: true
+  become: true
+
+- name: Configure | Wait for k3s to be ready
+  ansible.builtin.wait_for:
+    path: "{{ k3s_kubeconfig }}"
+    state: present
+    timeout: 120
+
+- name: Configure | Wait for node to be Ready
+  ansible.builtin.command:
+    cmd: k3s kubectl get node {{ inventory_hostname }} -o jsonpath='{.status.conditions[-1].type}'
+  become: true
+  register: node_status
+  until: node_status.stdout == "Ready"
+  retries: 20
+  delay: 10
+  changed_when: false
+
+- name: Configure | Fetch kubeconfig to local machine
+  ansible.builtin.fetch:
+    src: "{{ k3s_kubeconfig }}"
+    dest: "{{ k3s_local_kubeconfig }}"
+    flat: true
+  become: true
+  when: k3s_kubeconfig_fetch | bool
+
+- name: Configure | Fix kubeconfig server address
+  ansible.builtin.replace:
+    path: "{{ k3s_local_kubeconfig }}"
+    regexp: 'https://127\.0\.0\.1:6443'
+    replace: "https://{{ ansible_host }}:6443"
+  delegate_to: localhost
+  when: k3s_kubeconfig_fetch | bool

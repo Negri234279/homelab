@@ -1,0 +1,23 @@
+# Managed by Ansible — do not edit manually
+# k3s server config — {{ inventory_hostname }} ({{ ansible_host }})
+---
+{% if k3s_server_config.disable is defined and k3s_server_config.disable | length > 0 %}
+disable:
+{% for item in k3s_server_config.disable %}
+  - {{ item }}
+{% endfor %}
+{% endif %}
+
+{% set all_sans = ([ansible_host, inventory_hostname] + (k3s_server_config['tls-san'] | default([]))) | unique %}
+tls-san:
+{% for san in all_sans %}
+  - {{ san }}
+{% endfor %}
+
+flannel-backend: {{ k3s_server_config.get('flannel-backend', 'vxlan') }}
+data-dir: {{ k3s_data_dir }}
+write-kubeconfig-mode: "{{ k3s_server_config.get('write-kubeconfig-mode', '0644') }}"
+cluster-init: {{ k3s_server_config.get('cluster-init', false) | lower }}
+
+node-ip: {{ ansible_default_ipv4.address }}
+node-name: {{ inventory_hostname }}

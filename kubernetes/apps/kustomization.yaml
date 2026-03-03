@@ -1,0 +1,29 @@
+# Placeholder — añade aquí las kustomizations de tus apps.
+# Cada app sigue la estructura:
+#
+#   apps/
+#   └── mi-app/
+#       ├── kustomization.yaml
+#       ├── namespace.yaml
+#       ├── helmrelease.yaml     (si usa Helm)
+#       └── ingressroute.yaml   (Traefik v3 IngressRoute)
+#
+# Referencia de middlewares disponibles (namespace traefik):
+#   - local-network-only       ← apps solo LAN
+#   - security-headers         ← cabeceras de seguridad (todas las apps)
+#   - cloudflare-real-ip       ← apps públicas detrás de Cloudflare
+#
+# Ejemplo IngressRoute app pública:
+#   middlewares:
+#     - name: security-headers
+#       namespace: traefik
+#
+# Ejemplo IngressRoute app local:
+#   middlewares:
+#     - name: local-network-only
+#       namespace: traefik
+#     - name: security-headers
+#       namespace: traefik
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources: []

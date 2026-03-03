@@ -1,0 +1,234 @@
+# Reusable workflow: onboard a new app to the homelab k3s cluster.
+#
+# Called from app repos. Reads app-config.yml, generates Flux CD manifests,
+# and opens a PR on the homelab repo with everything ready to deploy.
+#
+# Usage in an app repo:
+#
+#   # .github/workflows/onboard.yml
+#   name: Onboard to Homelab
+#   on:
+#     workflow_dispatch:
+#     push:
+#       branches: [main]
+#       paths: [app-config.yml]
+#   jobs:
+#     onboard:
+#       uses: negrii/homelab/.github/workflows/onboard-app.yml@main
+#       secrets:
+#         HOMELAB_PAT: ${{ secrets.HOMELAB_PAT }}
+#
+name: Onboard App
+
+on:
+  workflow_call:
+    inputs:
+      app-config-path:
+        description: "Path to app-config.yml in the calling repo"
+        required: false
+        type: string
+        default: "app-config.yml"
+      homelab-repo:
+        description: "Owner/repo of the homelab repository"
+        required: false
+        type: string
+        default: "negrii/homelab"
+      homelab-branch:
+        description: "Base branch of the homelab repo"
+        required: false
+        type: string
+        default: "main"
+    secrets:
+      HOMELAB_PAT:
+        description: "Fine-grained PAT with contents:write + pull-requests:write on homelab repo"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  onboard:
+    runs-on: ubuntu-latest
+    steps:
+      # ── 1. Checkout the calling app repo to read its config ──────────────
+      - name: Checkout app repo
+        uses: actions/checkout@v4
+        with:
+          path: app-repo
+
+      # ── 2. Validate app-config.yml ──────────────────────────────────────
+      - name: Validate app config
+        id: config
+        shell: bash
+        run: |
+          CONFIG="app-repo/${{ inputs.app-config-path }}"
+          if [[ ! -f "$CONFIG" ]]; then
+            echo "::error::Config file not found: ${{ inputs.app-config-path }}"
+            exit 1
+          fi
+
+          # Install yq for YAML parsing
+          sudo wget -qO /usr/local/bin/yq https://github.com/mikefarah/yq/releases/latest/download/yq_linux_amd64
+          sudo chmod +x /usr/local/bin/yq
+
+          # Extract and validate required fields
+          NAME=$(yq '.name' "$CONFIG")
+          SUBDOMAIN=$(yq '.subdomain' "$CONFIG")
+          ACCESS=$(yq '.access' "$CONFIG")
+          PORT=$(yq '.port' "$CONFIG")
+          TYPE=$(yq '.type' "$CONFIG")
+
+          for field in name subdomain access port type; do
+            val=$(yq ".$field" "$CONFIG")
+            if [[ "$val" == "null" || -z "$val" ]]; then
+              echo "::error::Required field '$field' is missing in app-config.yml"
+              exit 1
+            fi
+          done
+
+          if [[ "$TYPE" != "helm" && "$TYPE" != "deployment" ]]; then
+            echo "::error::Field 'type' must be 'helm' or 'deployment', got '$TYPE'"
+            exit 1
+          fi
+
+          if [[ "$ACCESS" != "public" && "$ACCESS" != "local" ]]; then
+            echo "::error::Field 'access' must be 'public' or 'local', got '$ACCESS'"
+            exit 1
+          fi
+
+          if [[ "$TYPE" == "helm" ]]; then
+            for field in helm.repository helm.chart helm.version; do
+              val=$(yq ".$field" "$CONFIG")
+              if [[ "$val" == "null" || -z "$val" ]]; then
+                echo "::error::Required field '$field' is missing for type=helm"
+                exit 1
+              fi
+            done
+          fi
+
+          if [[ "$TYPE" == "deployment" ]]; then
+            for field in image.repository image.tag; do
+              val=$(yq ".$field" "$CONFIG")
+              if [[ "$val" == "null" || -z "$val" ]]; then
+                echo "::error::Required field '$field' is missing for type=deployment"
+                exit 1
+              fi
+            done
+          fi
+
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+          echo "Config validated: name=$NAME, type=$TYPE, access=$ACCESS"
+
+      # ── 3. Checkout homelab repo ─────────────────────────────────────────
+      - name: Checkout homelab repo
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.homelab-repo }}
+          ref: ${{ inputs.homelab-branch }}
+          token: ${{ secrets.HOMELAB_PAT }}
+          path: homelab
+
+      # ── 4. Check if app already exists ───────────────────────────────────
+      - name: Check if app already exists
+        shell: bash
+        run: |
+          APP_NAME="${{ steps.config.outputs.name }}"
+          if [[ -d "homelab/kubernetes/apps/$APP_NAME" ]]; then
+            echo "::error::App '$APP_NAME' already exists in kubernetes/apps/$APP_NAME. Update it manually or delete it first."
+            exit 1
+          fi
+
+      # ── 5. Generate manifests ────────────────────────────────────────────
+      - name: Generate manifests
+        shell: bash
+        run: |
+          chmod +x homelab/.github/scripts/generate-manifests.sh
+          homelab/.github/scripts/generate-manifests.sh \
+            "app-repo/${{ inputs.app-config-path }}" \
+            "homelab"
+
+      # ── 6. Update parent kustomization ───────────────────────────────────
+      - name: Update apps kustomization.yaml
+        shell: bash
+        run: |
+          APP_NAME="${{ steps.config.outputs.name }}"
+          KUSTOMIZATION="homelab/kubernetes/apps/kustomization.yaml"
+
+          # Check if already listed (idempotent)
+          if yq ".resources[] | select(. == \"$APP_NAME\")" "$KUSTOMIZATION" | grep -q .; then
+            echo "App '$APP_NAME' already in kustomization.yaml resources — skipping."
+          else
+            # If resources is empty array [], replace it; otherwise append
+            CURRENT=$(yq '.resources | length' "$KUSTOMIZATION")
+            if [[ "$CURRENT" == "0" ]]; then
+              yq -i ".resources = [\"$APP_NAME\"]" "$KUSTOMIZATION"
+            else
+              yq -i ".resources += [\"$APP_NAME\"]" "$KUSTOMIZATION"
+            fi
+            echo "Added '$APP_NAME' to kustomization.yaml resources."
+          fi
+
+      # ── 7. Create branch, commit, push ──────────────────────────────────
+      - name: Create branch and push
+        shell: bash
+        working-directory: homelab
+        run: |
+          APP_NAME="${{ steps.config.outputs.name }}"
+          BRANCH="feat/onboard-${APP_NAME}"
+
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          git checkout -b "$BRANCH"
+          git add "kubernetes/apps/$APP_NAME/" "kubernetes/apps/kustomization.yaml"
+          git commit -m "feat: onboard $APP_NAME to homelab cluster
+
+          Generated by onboard-app workflow from ${{ github.repository }}."
+
+          git push origin "$BRANCH"
+
+      # ── 8. Open PR ──────────────────────────────────────────────────────
+      - name: Open pull request
+        shell: bash
+        working-directory: homelab
+        env:
+          GH_TOKEN: ${{ secrets.HOMELAB_PAT }}
+        run: |
+          APP_NAME="${{ steps.config.outputs.name }}"
+          TYPE=$(yq '.type' "../app-repo/${{ inputs.app-config-path }}")
+          ACCESS=$(yq '.access' "../app-repo/${{ inputs.app-config-path }}")
+          SUBDOMAIN=$(yq '.subdomain' "../app-repo/${{ inputs.app-config-path }}")
+          IMAGE_AUTO=$(yq '.imageAutomation.enabled // false' "../app-repo/${{ inputs.app-config-path }}")
+
+          BODY=$(cat <<EOF
+          ## Onboard \`$APP_NAME\` to homelab
+
+          | Field | Value |
+          |-------|-------|
+          | **Type** | \`$TYPE\` |
+          | **Access** | \`$ACCESS\` |
+          | **URL** | \`https://$SUBDOMAIN.negri.es\` |
+          | **Image Automation** | \`$IMAGE_AUTO\` |
+          | **Source repo** | \`${{ github.repository }}\` |
+
+          ### Generated files
+          \`\`\`
+          kubernetes/apps/$APP_NAME/
+          \`\`\`
+
+          ### Checklist
+          - [ ] Review generated manifests
+          - [ ] Verify image supports \`linux/arm64\`
+          - [ ] Check resource limits are appropriate for RPi5
+          - [ ] Run \`flux reconcile kustomization apps\` after merge
+
+          ---
+          *Generated by [onboard-app](${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}) workflow.*
+          EOF
+          )
+
+          gh pr create \
+            --title "feat: onboard $APP_NAME" \
+            --body "$BODY" \
+            --base "${{ inputs.homelab-branch }}" \
+            --head "feat/onboard-${APP_NAME}"

@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:registry.terraform.io)",
+      "WebSearch",
+      "WebFetch(domain:github.com)",
+      "Bash(echo terraform not installed locally:*)",
+      "Bash(find:*)"
+    ]
+  }
+}

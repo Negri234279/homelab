@@ -1,0 +1,32 @@
+---
+# Middleware: cabeceras de seguridad HTTP estándar.
+# Aplica a todas las apps (tanto públicas como locales).
+#
+# Uso en IngressRoute:
+#   middlewares:
+#     - name: security-headers
+#       namespace: traefik
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: security-headers
+  namespace: traefik
+spec:
+  headers:
+    # Previene clickjacking
+    frameDeny: true
+    # Previene MIME sniffing
+    contentTypeNosniff: true
+    # Fuerza HTTPS (1 año + includeSubDomains)
+    forceSTSHeader: true
+    stsSeconds: 31536000
+    stsIncludeSubdomains: true
+    stsPreload: true
+    # Previene XSS en navegadores antiguos
+    browserXssFilter: true
+    # Política de referrer: no filtra en HTTPS→HTTPS
+    referrerPolicy: "strict-origin-when-cross-origin"
+    # Elimina cabeceras que revelan info del servidor
+    customResponseHeaders:
+      X-Powered-By: ""
+      Server: ""

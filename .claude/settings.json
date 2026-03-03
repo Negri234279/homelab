@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Read",
+      "Edit(ansible/**)",
+      "Edit(terraform/**)",
+      "Edit(kubernetes/**)",
+      "Edit(docs/**)",
+      "Edit(CLAUDE.md)",
+      "Bash(ansible-lint *)",
+      "Bash(ansible-playbook * --check *)",
+      "Bash(terraform fmt *)",
+      "Bash(terraform validate *)",
+      "Bash(terraform plan *)",
+      "Bash(flux *)",
+      "Bash(kubectl get *)",
+      "Bash(kubectl describe *)",
+      "Bash(yamllint *)",
+      "Bash(git *)"
+    ],
+    "deny": [
+      "Bash(terraform apply *)",
+      "Bash(terraform destroy *)",
+      "Bash(ansible-playbook * --extra-vars *)",
+      "Bash(kubectl delete *)",
+      "Bash(kubectl exec *)",
+      "Bash(rm -rf *)",
+      "Bash(sudo *)",
+      "Edit(.env*)",
+      "Edit(*vault*)",
+      "Edit(*secret*)"
+    ]
+  }
+}

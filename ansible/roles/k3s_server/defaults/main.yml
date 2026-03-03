@@ -1,0 +1,30 @@
+---
+k3s_version: "v1.35.1+k3s1"
+k3s_arch: "arm64"
+
+k3s_bin_dir: "/usr/local/bin"
+k3s_config_dir: "/etc/rancher/k3s"
+k3s_data_dir: "/var/lib/rancher/k3s"
+k3s_kubeconfig: "/etc/rancher/k3s/k3s.yaml"
+k3s_local_kubeconfig: "~/.kube/config"
+
+# Descargado a este path local para luego copiar con copy_kubeconfig
+k3s_kubeconfig_fetch: true
+
+k3s_server_config:
+  disable:
+    - traefik
+    - servicelb
+  tls-san: []
+  flannel-backend: "vxlan"
+  write-kubeconfig-mode: "0644"
+  cluster-init: false
+
+k3s_server_firewall_ports: []
+
+# ── Usuario de acceso remoto (SSH desde el exterior) ──────────────────────────
+# Este usuario es el único que puede conectar vía SSH desde fuera de la LAN
+remote_access_user: "negri-remote"
+remote_access_user_shell: "/bin/bash"
+remote_access_user_groups: []          # sin sudo por defecto
+remote_access_user_ssh_pubkey: ""      # OBLIGATORIO: definir en vault.yml

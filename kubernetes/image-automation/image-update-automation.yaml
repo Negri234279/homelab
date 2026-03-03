@@ -1,0 +1,41 @@
+---
+# ImageUpdateAutomation — Flux escanea los ImageRepositories y actualiza
+# los manifiestos en git cuando detecta nuevos tags que cumplan las ImagePolicies.
+#
+# PREREQUISITO: Los controllers image-reflector y image-automation deben estar
+# instalados. Añade --components-extra al bootstrap de Flux:
+#
+#   flux bootstrap github \
+#     --owner=Negri234279 \
+#     --repository=homelab \
+#     --branch=main \
+#     --path=kubernetes/flux-system \
+#     --personal \
+#     --components-extra=image-reflector-controller,image-automation-controller
+#
+apiVersion: image.toolkit.fluxcd.io/v1beta2
+kind: ImageUpdateAutomation
+metadata:
+  name: flux-system
+  namespace: flux-system
+spec:
+  interval: 30m
+  sourceRef:
+    kind: GitRepository
+    name: flux-system
+    namespace: flux-system
+  git:
+    checkout:
+      ref:
+        branch: main
+    commit:
+      author:
+        email: fluxcdbot@negri.es
+        name: fluxcdbot
+      messageTemplate: |
+        chore(images): update {{ range .Changed.Changes }}{{ .OldValue }} -> {{ .NewValue }} {{ end }}
+    push:
+      branch: main
+  update:
+    path: ./kubernetes
+    strategy: Setters

@@ -1,0 +1,107 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: traefik
+  namespace: traefik
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: traefik
+      version: "32.1.1"  # Traefik v3.2.x — https://github.com/traefik/traefik-helm-chart/releases
+      sourceRef:
+        kind: HelmRepository
+        name: traefik
+        namespace: traefik
+      interval: 24h
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    # ── Deployment ──────────────────────────────────────────────────────────
+    deployment:
+      replicas: 1
+      # ARM64 — imagen oficial soporta multi-arch
+      podAnnotations:
+        prometheus.io/scrape: "false"
+
+    # ── Recursos para RPi5 ──────────────────────────────────────────────────
+    resources:
+      requests:
+        cpu: 100m
+        memory: 128Mi
+      limits:
+        cpu: 300m
+        memory: 256Mi
+
+    # ── Exposición en red ───────────────────────────────────────────────────
+    # k3s tiene servicelb deshabilitado → usamos externalIPs para que el
+    # LoadBalancer service sea alcanzable desde la red local.
+    service:
+      type: LoadBalancer
+      spec:
+        externalIPs:
+          - 192.168.1.7
+
+    # ── Entrypoints ─────────────────────────────────────────────────────────
+    ports:
+      web:
+        port: 8000
+        exposedPort: 80
+        # Redirige HTTP → HTTPS automáticamente
+        redirections:
+          entryPoint:
+            to: websecure
+            scheme: https
+            permanent: true
+      websecure:
+        port: 8443
+        exposedPort: 443
+        tls:
+          enabled: true
+
+    # ── Providers ───────────────────────────────────────────────────────────
+    providers:
+      kubernetesCRD:
+        enabled: true
+        # Permite referenciar middlewares de otros namespaces (ej: traefik@traefik)
+        allowCrossNamespace: true
+        allowExternalNameServices: false
+      kubernetesIngress:
+        enabled: false  # Usamos IngressRoute CRDs, no Ingress estándar
+
+    # ── Dashboard ───────────────────────────────────────────────────────────
+    # Desactivado aquí; se expone con IngressRoute + auth en apps/
+    ingressRoute:
+      dashboard:
+        enabled: false
+
+    # ── Logs ────────────────────────────────────────────────────────────────
+    logs:
+      general:
+        level: INFO
+      access:
+        enabled: true
+        format: json
+
+    # ── TLS global (mínimo TLS 1.2) ─────────────────────────────────────────
+    tlsOptions:
+      default:
+        minVersion: VersionTLS12
+        cipherSuites:
+          - TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256
+          - TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256
+          - TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384
+          - TLS_ECDHE_RSA_WITH_AES_256_GCM_SHA384
+          - TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256
+          - TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
+
+    # ── Seguridad adicional ──────────────────────────────────────────────────
+    # Reenvío de IP real desde Cloudflare (rangos actuales Cloudflare)
+    additionalArguments:
+      - "--entrypoints.websecure.http.tls=true"
+      - "--serversTransport.insecureSkipVerify=false"

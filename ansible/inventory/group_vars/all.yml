@@ -1,0 +1,55 @@
+---
+# ── Timezone & locale ────────────────────────────────────────────────────────
+timezone: "Europe/Madrid"
+
+# ── NTP ──────────────────────────────────────────────────────────────────────
+ntp_servers:
+  - 0.es.pool.ntp.org
+  - 1.es.pool.ntp.org
+  - 2.es.pool.ntp.org
+
+# ── Packages base ────────────────────────────────────────────────────────────
+common_packages:
+  - curl
+  - wget
+  - git
+  - htop
+  - vim
+  - unattended-upgrades
+  - apt-transport-https
+  - ca-certificates
+  - gnupg
+  - lsb-release
+  - ufw
+  - fail2ban
+  - logrotate
+  - ntp
+
+# ── SSH hardening ────────────────────────────────────────────────────────────
+ssh_port: 22
+ssh_permit_root_login: "no"
+ssh_password_authentication: "no"
+ssh_pubkey_authentication: "yes"
+# Solo puede conectar desde la red local (192.168.1.*)
+# negri-remote se define en group_vars/k3s_server.yml (acceso global)
+ssh_local_only_users:
+  - negri
+local_network_pattern: "192.168.1.*"
+
+# ── Sysctl / kernel (k8s prerequisites) ──────────────────────────────────────
+sysctl_settings:
+  net.bridge.bridge-nf-call-iptables: 1
+  net.bridge.bridge-nf-call-ip6tables: 1
+  net.ipv4.ip_forward: 1
+  fs.inotify.max_user_watches: 524288
+  fs.inotify.max_user_instances: 512
+  vm.swappiness: 10
+
+# ── Kernel modules necesarios para k8s ───────────────────────────────────────
+kernel_modules:
+  - br_netfilter
+  - overlay
+  - ip_vs
+  - ip_vs_rr
+  - ip_vs_wrr
+  - ip_vs_sh

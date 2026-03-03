@@ -1,0 +1,38 @@
+---
+- name: Install | Create k3s directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  loop:
+    - "{{ k3s_config_dir }}"
+    - "{{ k3s_data_dir }}"
+    - /var/lib/kubelet
+  become: true
+
+- name: Install | Download k3s binary
+  ansible.builtin.get_url:
+    url: "https://github.com/k3s-io/k3s/releases/download/{{ k3s_version | urlencode | replace('%2B', '%2B') }}/k3s-{{ k3s_arch }}"
+    dest: "{{ k3s_bin_dir }}/k3s"
+    owner: root
+    group: root
+    mode: "0755"
+    # Descomenta y actualiza el checksum al fijar una versión nueva:
+    # checksum: "sha256:<hash>"
+  become: true
+  register: k3s_download
+  notify: restart k3s
+
+- name: Install | Create k3s symlinks (kubectl, crictl, ctr)
+  ansible.builtin.file:
+    src: "{{ k3s_bin_dir }}/k3s"
+    dest: "{{ k3s_bin_dir }}/{{ item }}"
+    state: link
+    force: true
+  loop:
+    - kubectl
+    - crictl
+    - ctr
+  become: true

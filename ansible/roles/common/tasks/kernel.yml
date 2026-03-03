@@ -1,0 +1,27 @@
+---
+- name: Kernel | Ensure kernel modules are loaded at boot
+  ansible.builtin.copy:
+    dest: /etc/modules-load.d/k8s.conf
+    content: "{{ kernel_modules | join('\n') }}\n"
+    owner: root
+    group: root
+    mode: "0644"
+  become: true
+
+- name: Kernel | Load kernel modules now
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ kernel_modules }}"
+  become: true
+
+- name: Kernel | Apply sysctl settings
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value }}"
+    sysctl_file: /etc/sysctl.d/90-k8s.conf
+    reload: true
+    state: present
+  loop: "{{ sysctl_settings | dict2items }}"
+  become: true
+  notify: reload sysctl

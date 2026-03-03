@@ -1,0 +1,14 @@
+---
+# TLSStore default — Traefik usa este certificado para cualquier IngressRoute
+# que no especifique un tls.secretName explícito.
+#
+# El Secret wildcard-negri-es-tls es generado por cert-manager (ver wildcard-certificate.yaml).
+# Debe existir en el namespace traefik ANTES de que Traefik lo referencie.
+apiVersion: traefik.io/v1alpha1
+kind: TLSStore
+metadata:
+  name: default
+  namespace: traefik
+spec:
+  defaultCertificate:
+    secretName: wildcard-negri-es-tls

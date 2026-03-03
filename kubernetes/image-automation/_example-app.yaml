@@ -1,0 +1,38 @@
+# Ejemplo: cómo añadir image automation a una app.
+# Copia estas definiciones al directorio de tu app y adapta los valores.
+#
+# 1. ImageRepository — escanea el registry en busca de nuevos tags
+# 2. ImagePolicy — define qué tags son válidos (SemVer)
+# 3. Marker en el Deployment/HelmRelease — indica a Flux qué campo actualizar
+#
+# --- Ejemplo para una app "myapp" en DockerHub ---
+#
+# apiVersion: image.toolkit.fluxcd.io/v1beta2
+# kind: ImageRepository
+# metadata:
+#   name: myapp
+#   namespace: flux-system
+# spec:
+#   image: docker.io/library/myapp
+#   interval: 1h
+#   provider: generic
+#
+# ---
+# apiVersion: image.toolkit.fluxcd.io/v1beta2
+# kind: ImagePolicy
+# metadata:
+#   name: myapp
+#   namespace: flux-system
+# spec:
+#   imageRepositoryRef:
+#     name: myapp
+#   policy:
+#     semver:
+#       range: ">=1.0.0"
+#
+# --- En el HelmRelease o Deployment de la app ---
+# spec:
+#   values:
+#     image:
+#       repository: docker.io/library/myapp # {"$imagepolicy": "flux-system:myapp:name"}
+#       tag: 1.0.0                          # {"$imagepolicy": "flux-system:myapp:tag"}

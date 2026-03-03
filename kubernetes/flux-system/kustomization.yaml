@@ -1,0 +1,21 @@
+# Este archivo es generado/actualizado por `flux bootstrap`.
+# Tras el bootstrap, añade las entradas de infraestructura y apps:
+#
+#   resources:
+#     - gotk-components.yaml   # generado por flux bootstrap
+#     - gotk-sync.yaml         # generado por flux bootstrap
+#     - infrastructure-controllers.yaml
+#     - infrastructure-configs.yaml
+#     - apps.yaml
+#     - image-automation.yaml
+#
+# El bootstrap sobreescribe este archivo. Aplica el merge manualmente después.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - gotk-components.yaml
+  - gotk-sync.yaml
+  - infrastructure-controllers.yaml
+  - infrastructure-configs.yaml
+  - apps.yaml
+  - image-automation.yaml

@@ -1,0 +1,37 @@
+# Managed by Ansible — do not edit manually
+Port {{ ssh_port }}
+AddressFamily inet
+ListenAddress 0.0.0.0
+
+# Authentication
+PermitRootLogin {{ ssh_permit_root_login }}
+PasswordAuthentication {{ ssh_password_authentication }}
+PubkeyAuthentication {{ ssh_pubkey_authentication }}
+ChallengeResponseAuthentication no
+UsePAM yes
+
+{% set _allow_users = [] %}
+{% for u in ssh_local_only_users | default([]) %}
+{%   set _ = _allow_users.append(u ~ '@' ~ local_network_pattern | default('192.168.1.*')) %}
+{% endfor %}
+{% for u in ssh_global_users | default([]) %}
+{%   set _ = _allow_users.append(u ~ '@*') %}
+{% endfor %}
+{% if _allow_users %}
+AllowUsers {{ _allow_users | join(' ') }}
+{% elif ssh_allowed_users is defined %}
+AllowUsers {{ ssh_allowed_users }}
+{% endif %}
+
+# Connection
+MaxAuthTries 3
+MaxSessions 5
+LoginGraceTime 30
+
+# Environment
+X11Forwarding no
+PrintMotd no
+AcceptEnv LANG LC_*
+
+# SFTP
+Subsystem sftp /usr/lib/openssh/sftp-server

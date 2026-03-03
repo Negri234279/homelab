@@ -1,0 +1,114 @@
+# Reusable workflow: build multi-platform Docker image and push to ghcr.io.
+#
+# Called from app repos on git tag push (v*). Builds for ARM64 + AMD64 and
+# pushes to ghcr.io with SemVer tags (no "v" prefix) so Flux image automation
+# can detect new versions.
+#
+# Usage in an app repo:
+#
+#   # .github/workflows/release.yml
+#   name: Build & Push
+#   on:
+#     push:
+#       tags: ["v*"]
+#   permissions:
+#     contents: read
+#     packages: write
+#   jobs:
+#     build:
+#       uses: negrii/homelab/.github/workflows/docker-build.yml@main
+#       permissions:
+#         contents: read
+#         packages: write
+#
+name: Docker Build & Push
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        description: "Full image name (e.g. ghcr.io/owner/repo). Defaults to ghcr.io/{calling repo owner}/{calling repo name}."
+        required: false
+        type: string
+        default: ""
+      dockerfile:
+        description: "Path to the Dockerfile"
+        required: false
+        type: string
+        default: "./Dockerfile"
+      context:
+        description: "Docker build context path"
+        required: false
+        type: string
+        default: "."
+      platforms:
+        description: "Target platforms (comma-separated)"
+        required: false
+        type: string
+        default: "linux/arm64,linux/amd64"
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  build-and-push:
+    runs-on: ubuntu-latest
+    steps:
+      # ── 1. Checkout the calling app repo ───────────────────────────────
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      # ── 2. Determine image name ────────────────────────────────────────
+      - name: Determine image name
+        id: image
+        shell: bash
+        run: |
+          if [[ -n "${{ inputs.image-name }}" ]]; then
+            echo "name=${{ inputs.image-name }}" >> "$GITHUB_OUTPUT"
+          else
+            echo "name=ghcr.io/${{ github.repository_owner }}/${{ github.event.repository.name }}" >> "$GITHUB_OUTPUT"
+          fi
+
+      # ── 3. Set up QEMU for multi-platform builds ──────────────────────
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      # ── 4. Set up Docker Buildx ────────────────────────────────────────
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      # ── 5. Login to ghcr.io ────────────────────────────────────────────
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # ── 6. Extract metadata (tags + labels) ────────────────────────────
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ steps.image.outputs.name }}
+          tags: |
+            # Strip "v" prefix: v1.2.3 → 1.2.3
+            type=semver,pattern={{version}}
+            # Major.minor: v1.2.3 → 1.2
+            type=semver,pattern={{major}}.{{minor}}
+            # Latest tag
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # ── 7. Build and push ──────────────────────────────────────────────
+      - name: Build and push
+        uses: docker/build-push-action@v6
+        with:
+          context: ${{ inputs.context }}
+          file: ${{ inputs.dockerfile }}
+          platforms: ${{ inputs.platforms }}
+          push: true
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

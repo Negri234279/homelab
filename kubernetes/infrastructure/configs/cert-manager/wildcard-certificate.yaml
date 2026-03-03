@@ -1,0 +1,30 @@
+---
+# Certificado wildcard *.negri.es gestionado por cert-manager.
+#
+# El Secret resultante (wildcard-negri-es-tls) se crea en el namespace traefik
+# para que Traefik pueda referenciarlo directamente como TLS default.
+#
+# Flujo: cert-manager → DNS-01 challenge → Cloudflare API → Let's Encrypt → Secret TLS
+#
+# Para empezar usa issuerRef: letsencrypt-staging hasta confirmar que funciona,
+# luego cambia a letsencrypt-prod.
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: wildcard-negri-es
+  namespace: traefik
+spec:
+  secretName: wildcard-negri-es-tls
+  duration: 2160h      # 90 días
+  renewBefore: 360h    # renueva 15 días antes
+  subject:
+    organizations:
+      - negri.es
+  commonName: "*.negri.es"
+  dnsNames:
+    - "negri.es"
+    - "*.negri.es"
+  issuerRef:
+    name: letsencrypt-staging  # ← cambiar a letsencrypt-prod cuando staging funcione
+    kind: ClusterIssuer
+    group: cert-manager.io

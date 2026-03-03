@@ -1,0 +1,12 @@
+# Copy this file to terraform.tfvars and fill in your values,
+# or use environment variables: TF_VAR_cloudflare_api_token, TF_VAR_pihole_api_token
+
+# cloudflare_api_token = "your-cloudflare-api-token"
+# pihole_api_token     = "your-pihole-api-token"
+
+# Optional overrides (defaults shown):
+# cloudflare_zone_name = "negri.es"
+# pihole_url           = "http://192.168.1.7"
+# rpi5_ip              = "192.168.1.7"
+# ddns_hostname        = "ddns.negri.es"
+# apps_config_path     = "../../kubernetes/apps"
