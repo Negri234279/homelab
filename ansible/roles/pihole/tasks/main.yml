@@ -1,0 +1,22 @@
+---
+- name: pihole | Validar que setupVars.conf existe
+  ansible.builtin.assert:
+    that:
+      - pihole_setupvars_path is defined
+    fail_msg: "pihole_setupvars_path no está definido"
+
+- name: pihole | Configurar DNS upstream en setupVars.conf
+  ansible.builtin.lineinfile:
+    path: "{{ pihole_setupvars_path }}"
+    regexp: "^PIHOLE_DNS_{{ item.index }}="
+    line: "PIHOLE_DNS_{{ item.index }}={{ item.value }}"
+    create: false
+  become: true
+  loop:
+    - { index: 1, value: "{{ pihole_dns_1 }}" }
+    - { index: 2, value: "{{ pihole_dns_2 }}" }
+    - { index: 3, value: "{{ pihole_dns_3 }}" }
+    - { index: 4, value: "{{ pihole_dns_4 }}" }
+  loop_control:
+    label: "PIHOLE_DNS_{{ item.index }}={{ item.value }}"
+  notify: restart pihole-FTL

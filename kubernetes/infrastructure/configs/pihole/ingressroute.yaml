@@ -1,0 +1,29 @@
+---
+# IngressRoute para el panel admin de Pi-hole.
+# Acceso solo desde red local via middleware local-network-only.
+# TLS automático via wildcard *.negri.es (TLSStore default de Traefik).
+#
+# URL: https://pihole.negri.es/admin
+#
+# Prerequisito: el Secret pihole-secret debe existir en el namespace pihole
+# antes de que Flux despliegue el HelmRelease (ver secret.yaml).
+apiVersion: traefik.io/v1alpha1
+kind: IngressRoute
+metadata:
+  name: pihole-admin
+  namespace: pihole
+spec:
+  entryPoints:
+    - websecure
+  routes:
+    - match: Host(`pihole.negri.es`)
+      kind: Rule
+      middlewares:
+        - name: local-network-only
+          namespace: traefik
+      services:
+        # El chart mojo2600/pihole crea el servicio web como <release>-web
+        # Verificar con: kubectl get svc -n pihole
+        - name: pihole-web
+          port: 8081
+  tls: {}  # Usa el certificado wildcard del TLSStore default

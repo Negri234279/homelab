@@ -1,0 +1,92 @@
+apiVersion: helm.toolkit.fluxcd.io/v2
+kind: HelmRelease
+metadata:
+  name: pihole
+  namespace: pihole
+spec:
+  interval: 30m
+  chart:
+    spec:
+      chart: pihole
+      version: "2.26.1"  # https://github.com/mojo2600/pihole-kubernetes/releases
+      sourceRef:
+        kind: HelmRepository
+        name: pihole
+        namespace: pihole
+      interval: 24h
+  install:
+    remediation:
+      retries: 3
+  upgrade:
+    cleanupOnFail: true
+    remediation:
+      retries: 3
+  values:
+    # ── Imagen ───────────────────────────────────────────────────────────────
+    # pihole/pihole soporta multi-arch incluyendo linux/arm64
+    image:
+      repository: "pihole/pihole"
+      tag: "2024.07.0"  # https://github.com/pi-hole/docker-pi-hole/releases
+      pullPolicy: IfNotPresent
+
+    # ── Timezone ─────────────────────────────────────────────────────────────
+    timezone: "Europe/Madrid"
+
+    # ── Admin password desde Secret ──────────────────────────────────────────
+    # Ver kubernetes/infrastructure/configs/pihole/secret.yaml
+    admin:
+      existingSecret: "pihole-secret"
+      passwordKey: "password"
+
+    # ── DNS upstream: cloudflared DoH proxy (mismo namespace) ───────────────
+    # Replica la arquitectura docker-compose: pihole → cloudflared → 1.1.1.1 (DoH)
+    # cloudflared resuelve via HTTPS directo, sin depender de Pi-hole → sin loops
+    DNS1: "cloudflared.pihole.svc.cluster.local#5053"
+    DNS2: ""
+
+    # ── DNS del propio pod (evita loops durante el arranque) ──────────────────
+    # Usa el DNS de CoreDNS (k3s) para resolver cloudflared.pihole.svc.cluster.local
+    dnsPolicy: "ClusterFirst"
+
+    # ── Variables FTLCONF (equivalente al docker-compose) ────────────────────
+    extraEnvVars:
+      FTLCONF_dns_listeningMode: "all"
+      FTLCONF_dns_piholePTR: "HOSTNAMEFQDN"
+
+    # ── DHCP deshabilitado (lo gestiona el router) ────────────────────────────
+    dhcp:
+      enabled: false
+
+    # ── Servicio DNS — puerto 53 UDP+TCP expuesto en la IP del nodo ───────────
+    # externalIPs hace que kube-proxy vincule 192.168.1.7:53 al pod de Pi-hole.
+    # Mismo patrón que Traefik: no necesita controlador LoadBalancer externo.
+    serviceDns:
+      type: LoadBalancer
+      externalIPs:
+        - 192.168.1.7
+
+    # ── Servicio web — ClusterIP, Traefik lo expone via IngressRoute ──────────
+    serviceWeb:
+      type: ClusterIP
+      http:
+        enabled: true
+        port: 8081
+      https:
+        enabled: false
+
+    # ── Persistent storage — k3s usa local-path como StorageClass por defecto ─
+    persistentVolumeClaim:
+      enabled: true
+      storageClass: "local-path"
+      accessModes:
+        - ReadWriteOnce
+      size: 1Gi
+
+    # ── Recursos ajustados para RPi5 ─────────────────────────────────────────
+    resources:
+      requests:
+        cpu: 50m
+        memory: 128Mi
+      limits:
+        cpu: 200m
+        memory: 256Mi

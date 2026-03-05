@@ -1,0 +1,9 @@
+---
+# DNS upstream para Pi-hole
+# Cloudflare tiene la mejor latencia en España (< 5ms vs ~15ms Google)
+pihole_dns_1: "1.1.1.1"   # Cloudflare primario
+pihole_dns_2: "1.0.0.1"   # Cloudflare secundario
+pihole_dns_3: "9.9.9.9"   # Quad9 (fallback con filtrado malware)
+pihole_dns_4: "149.112.112.112"  # Quad9 secundario
+
+pihole_setupvars_path: /etc/pihole/setupVars.conf

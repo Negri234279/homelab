@@ -12,19 +12,57 @@ terraform/dns/
 ├── variables.tf              # Variables de entrada
 ├── main.tf                   # Discovery de apps + data sources
 ├── cloudflare.tf             # Registros CNAME publicos
-├── pihole.tf                 # Registros A locales
+├── local-dns.tf              # Registros A locales (Pi-hole): infra + apps
 ├── outputs.tf                # Outputs informativos
 └── terraform.tfvars.example  # Ejemplo de configuracion
 ```
 
+## Posicion en el flujo de despliegue
+
+Este Terraform se ejecuta **dos veces** a lo largo del ciclo de vida del homelab:
+
+```
+Fase 1 — Ansible provisioning (k3s + Pi-hole)
+        │
+        ▼
+Fase 2 — Terraform DNS (bootstrap)          ← AQUI (primera vez)
+        │  • Registros de infraestructura fijos: pihole.negri.es, traefik.negri.es
+        │  • No hay apps aun, local_apps y public_apps estan vacios
+        ▼
+Fase 3 — Flux bootstrap (GitOps)
+        │  • Flux despliega Traefik, cert-manager, apps
+        ▼
+Fase 4 — Nueva app incorporada
+        │  1. Crea kubernetes/apps/<app>/app-config.yml
+        │  2. Crea manifiestos K8s (HelmRelease, IngressRoute)
+        │  3. terraform apply                ← AQUI (cada nueva app)
+        │  4. git commit + push → Flux despliega
+        ▼
+        DNS resuelve + TLS activo
+```
+
+> **Prerequisito:** Pi-hole debe estar instalado y accesible en `http://192.168.1.7`
+> antes de ejecutar `terraform apply` por primera vez. El rol Ansible `pihole`
+> también configura los DNS upstream de Pi-hole (Cloudflare 1.1.1.1).
+
+---
+
 ## Como funciona
 
 ```
-kubernetes/apps/*/app-config.yml
-        │  fileset() + yamldecode()
-        ▼
-  access == "public"  →  Cloudflare CNAME → ddns.negri.es (proxied)
-  access == "local"   →  Pi-hole A record → 192.168.1.7
+┌─────────────────────────────────────────────────────────┐
+│  Registros FIJOS (local-dns.tf · infra_services)         │
+│  pihole.negri.es   → A → 192.168.1.7                    │
+│  traefik.negri.es  → A → 192.168.1.7                    │
+└─────────────────────────────────────────────────────────┘
+
+┌─────────────────────────────────────────────────────────┐
+│  kubernetes/apps/*/app-config.yml                        │
+│          │  fileset() + yamldecode()                     │
+│          ▼                                               │
+│  access == "public"  →  Cloudflare CNAME → ddns.negri.es │
+│  access == "local"   →  Pi-hole A record → 192.168.1.7  │
+└─────────────────────────────────────────────────────────┘
 ```
 
 Terraform usa `fileset()` para descubrir todos los `app-config.yml` bajo `kubernetes/apps/*/`, los parsea con `yamldecode()`, y los particiona en dos grupos:
@@ -152,6 +190,7 @@ Ejemplo de `app_summary`:
 - El TTL de registros proxied es automatico (`ttl = 1`)
 - Terraform no gestiona los manifiestos K8s — solo los registros DNS
 - Ejecuta `terraform plan` siempre antes de `apply` para verificar cambios
+- Los registros de infraestructura (`pihole`, `traefik`) estan en `local-dns.tf` como `infra_services` — son independientes del discovery de apps y siempre se crean
 
 ## Workflow completo para una nueva app
 
@@ -160,3 +199,27 @@ Ejemplo de `app_summary`:
 3. Ejecuta `cd terraform/dns && terraform plan` para verificar
 4. Ejecuta `terraform apply` para crear el registro DNS
 5. Commit y push — Flux despliega la app, DNS ya resuelve
+
+## Bootstrap inicial (primera vez)
+
+Antes de ejecutar Terraform por primera vez, Pi-hole debe estar operativo:
+
+```bash
+# 1. Provisionar nodo con Ansible (instala k3s + configura Pi-hole upstream DNS)
+ansible-playbook ansible/playbooks/site.yml -i ansible/inventory/hosts.yml
+
+# 2. Instalar Pi-hole manualmente o via Helm en k3s
+#    (ver docs/kubernetes.md)
+
+# 3. Exportar credenciales
+export TF_VAR_cloudflare_api_token="tu-token"
+export TF_VAR_pihole_api_token="tu-token-pihole"
+
+# 4. Aplicar — crea registros de infra (pihole + traefik) aunque no haya apps aun
+cd terraform/dns
+terraform init
+terraform apply
+
+# 5. Verificar
+terraform output app_summary
+```
