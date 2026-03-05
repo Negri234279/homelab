@@ -21,10 +21,3 @@ k3s_server_config:
   cluster-init: false
 
 k3s_server_firewall_ports: []
-
-# ── Usuario de acceso remoto (SSH desde el exterior) ──────────────────────────
-# Este usuario es el único que puede conectar vía SSH desde fuera de la LAN
-remote_access_user: "negri-remote"
-remote_access_user_shell: "/bin/bash"
-remote_access_user_groups: []          # sin sudo por defecto
-remote_access_user_ssh_pubkey: ""      # OBLIGATORIO: definir en vault.yml

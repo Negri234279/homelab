@@ -1,0 +1,18 @@
+---
+- name: SSH keys | Crear directorio .ssh para {{ ansible_user }}
+  ansible.builtin.file:
+    path: "/home/{{ ansible_user }}/.ssh"
+    state: directory
+    owner: "{{ ansible_user }}"
+    group: "{{ ansible_user }}"
+    mode: "0700"
+  become: true
+
+- name: SSH keys | Generar par de claves ED25519 si no existe
+  ansible.builtin.user:
+    name: "{{ ansible_user }}"
+    generate_ssh_key: true
+    ssh_key_type: ed25519
+    ssh_key_file: ".ssh/id_ed25519"
+    ssh_key_comment: "{{ ansible_user }}@{{ inventory_hostname }}"
+  become: true

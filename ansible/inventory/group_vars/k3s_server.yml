@@ -25,14 +25,6 @@ k3s_server_config:
   disable-cloud-controller: true
   # Etcd embebido (single-node; cambiar a cluster-init: true para HA)
   cluster-init: false
-# ── SSH: acceso remoto (desde el exterior vía router) ────────────────────────────
-# negri-remote puede conectar desde cualquier IP (incluyendo exterior)
-# negri solo puede conectar desde la LAN (definido en group_vars/all.yml)
-ssh_global_users:
-  - negri-remote
-
-# La clave pública de negri-remote está en:
-#   inventory/group_vars/k3s_server/vault.yml  (cifrado con ansible-vault)
 # ── Firewall: puertos extra para el server ────────────────────────────────────
 k3s_server_firewall_ports:
   - { port: "6443", proto: "tcp", comment: "k3s API server" }

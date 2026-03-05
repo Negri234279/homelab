@@ -28,12 +28,15 @@ Aplica a **todos** los nodos del cluster. Tareas:
 | Tarea | Descripcion |
 |-------|-------------|
 | `packages.yml` | Instala paquetes base, actualiza apt cache |
+| `ssh_keys.yml` | Genera par ED25519 para `negri` y lo añade a su propio `authorized_keys` (SSH loopback) |
 | `ssh_hardening.yml` | Deshabilita root login, password auth; configura sshd |
 | `firewall.yml` | UFW + fail2ban, abre puertos necesarios |
 | `kernel.yml` | Carga modulos kernel (overlay, br_netfilter), sysctl para k8s |
 | `main.yml` | Deshabilita swap (requisito k8s) |
 
 Configuracion por defecto en `roles/common/defaults/main.yml`.
+
+> **`ssh_keys.yml` es idempotente**: si ya existe `/home/negri/.ssh/id_ed25519`, no la sobreescribe. La clave generada es útil para conectar desde la RPi5 hacia futuros nodos agente.
 
 ### `k3s_server`
 
@@ -45,7 +48,8 @@ Aplica solo a hosts en el grupo `k3s_server`. Tareas:
 | `install.yml` | Descarga binario k3s ARM64 |
 | `configure.yml` | Genera config YAML, servicio systemd, copia kubeconfig local |
 | `firewall.yml` | Abre puertos k3s (6443, 10250, etc.) en UFW |
-| `remote_user.yml` | Crea el usuario `negri-remote` con clave publica para acceso SSH exterior |
+
+> `remote_user.yml` existe en el rol pero no esta activo. Ver seccion [Acceso SSH desde el exterior](#acceso-ssh-desde-el-exterior-pendiente) para retomarlo cuando sea necesario.
 
 Configuracion por defecto en `roles/k3s_server/defaults/main.yml`.
 
@@ -58,52 +62,20 @@ El acceso SSH se restringe por origen de IP en `sshd_config` usando la sintaxis 
 | Usuario | Origen permitido | Gestionado en |
 |---------|-----------------|---------------|
 | `negri` | Solo LAN (`192.168.1.*`) | `group_vars/all.yml` → `ssh_local_only_users` |
-| `negri-remote` | Cualquier IP (`*`) | `group_vars/k3s_server.yml` → `ssh_global_users` |
 
 El `sshd_config` generado contendra:
 ```
-AllowUsers negri@192.168.1.* negri-remote@*
+AllowUsers negri@192.168.1.*
 ```
 
-> **Importante:** aunque `negri-remote` puede conectar desde el exterior, el router debe estar configurado para redirigir el puerto SSH unicamente al puerto `{{ ssh_port }}` de la RPi5.
+### Acceso SSH desde el exterior (pendiente)
 
-### Pasos manuales previos al provisioning
+El rol `k3s_server` incluye `tasks/remote_user.yml` preparado para crear un usuario `negri-remote` con acceso SSH desde cualquier IP. Cuando se quiera activar:
 
-Antes de ejecutar el playbook por primera vez (o al re-provisionar), hay **3 pasos manuales obligatorios**:
-
-```bash
-# Paso 1 — Generar un par de claves ED25519 dedicado para negri-remote
-ssh-keygen -t ed25519 -C "negri-remote@rpi5" -f ~/.ssh/negri-remote_ed25519
-# Genera:
-#   ~/.ssh/negri-remote_ed25519       (clave privada — guarda en lugar seguro)
-#   ~/.ssh/negri-remote_ed25519.pub   (clave publica — va al vault)
-
-# Paso 2 — Pegar la clave publica en el vault
-# Edita ansible/inventory/group_vars/k3s_server/vault.yml
-# Sustituye la linea remote_access_user_ssh_pubkey con el contenido de:
-cat ~/.ssh/negri-remote_ed25519.pub
-
-# Paso 3 — Cifrar el vault con Ansible Vault
-ansible-vault encrypt ansible/inventory/group_vars/k3s_server/vault.yml
-# Se pedira una contrasena — guardala en tu gestor de contrasenas
-```
-
-A partir de este punto, todos los comandos `ansible-playbook` requieren `--ask-vault-pass`:
-
-```bash
-ansible-playbook ansible/playbooks/site.yml \
-  -i ansible/inventory/hosts.yml \
-  --ask-vault-pass
-```
-
-Para re-ejecutar solo la parte SSH/usuario remoto:
-
-```bash
-ansible-playbook ansible/playbooks/site.yml \
-  -i ansible/inventory/hosts.yml \
-  --ask-vault-pass \
-  --tags ssh,remote-user
-```
+1. Descomentar/añadir `ssh_global_users` en `group_vars/k3s_server.yml`
+2. Añadir las variables `remote_access_user*` en `k3s_server/defaults/main.yml`
+3. Poner la clave pública en `group_vars/k3s_server/vault.yml` y cifrarlo
+4. Reactivar el `import_tasks: remote_user.yml` en `k3s_server/tasks/main.yml`
 
 **Notas importantes:**
 - k3s version por defecto: `v1.35.1+k3s1`
@@ -151,14 +123,8 @@ ansible-playbook ansible/playbooks/site.yml \
 
 # Solo hardening
 ansible-playbook ansible/playbooks/site.yml \
-  -i ansible/inventory/hosts.yml --ask-vault-pass --tags common
-
-# Solo SSH y usuario remoto
-ansible-playbook ansible/playbooks/site.yml \
-  -i ansible/inventory/hosts.yml --ask-vault-pass --tags ssh,remote-user
+  -i ansible/inventory/hosts.yml --tags common
 ```
-
-> Todos los comandos requieren `--ask-vault-pass` una vez que `ansible/inventory/group_vars/k3s_server/vault.yml` este cifrado.
 
 ## Convenciones
 

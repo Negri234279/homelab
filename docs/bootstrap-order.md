@@ -9,50 +9,21 @@ Guía paso a paso para levantar el cluster desde cero, tanto en modo **GitOps (F
 | Requisito | Verificación |
 |---|---|
 | RPi5 accesible por SSH | `ssh negri@192.168.1.7` |
-| Clave SSH de `negri` autorizada en RPi5 | `ssh-copy-id negri@192.168.1.7` |
-| Ansible instalado en tu máquina | `ansible --version` |
+| Ansible instalado en la RPi5 | `ansible --version` |
 | kubectl instalado en tu máquina | `kubectl version --client` |
 | flux CLI instalado | `flux --version` |
 | age instalado (para SOPS) | `age --version` |
 | Token Cloudflare con permiso `Zone:DNS:Edit` para `negri.es` | Panel Cloudflare → API Tokens |
 | Cuenta GitHub con acceso al repo | `gh auth status` |
-| Vault de Ansible preparado y cifrado | Ver pasos a continuación |
-
----
-
-## Fase 0 — Preparacion del vault SSH (3 pasos manuales)
-
-Antes de ejecutar cualquier playbook hay que preparar el vault con la clave publica del usuario `negri-remote` (unico usuario con acceso SSH desde el exterior).
-
-```bash
-# Paso 1 — Generar par de claves ED25519 dedicado para el acceso remoto
-ssh-keygen -t ed25519 -C "negri-remote@rpi5" -f ~/.ssh/negri-remote_ed25519
-#   ~/.ssh/negri-remote_ed25519      → clave privada (NUNCA en el repo)
-#   ~/.ssh/negri-remote_ed25519.pub  → clave publica (va al vault)
-
-# Paso 2 — Pegar la clave publica en el vault
-# Edita ansible/inventory/group_vars/k3s_server/vault.yml
-# Sustituye el placeholder por la clave publica real:
-cat ~/.ssh/negri-remote_ed25519.pub
-# Ejemplo del contenido esperado en vault.yml:
-#   remote_access_user_ssh_pubkey: "ssh-ed25519 AAAA... negri-remote@rpi5"
-
-# Paso 3 — Cifrar el vault
-ansible-vault encrypt ansible/inventory/group_vars/k3s_server/vault.yml
-# Introduce una contrasena segura y guardala en tu gestor de contrasenas
-```
-
-> Estos pasos solo son necesarios la **primera vez** o si rotas las claves de `negri-remote`.
-> Ver [credentials-management.md](credentials-management.md) para mas detalles de Ansible Vault.
 
 ---
 
 ## Fase 1 — Provisioning del nodo (Ansible)
 
-Prepara el RPi5: instala k3s, aplica hardening SSH/firewall, configura kernel y crea el usuario de acceso remoto.
+Ejecutar desde la **propia RPi5**. Usa `ansible_connection: local` por lo que no necesita SSH ni claves adicionales.
 
 ```bash
-# Desde la raíz del repo
+# Desde la raíz del repo (en la RPi5)
 cd /ruta/a/homelab
 
 # 1. Instalar colecciones Ansible
@@ -64,16 +35,14 @@ ansible k3s_server -i ansible/inventory/hosts.yml -m ansible.builtin.ping
 # 3. Dry-run (sin cambios reales)
 ansible-playbook ansible/playbooks/site.yml \
   -i ansible/inventory/hosts.yml \
-  --ask-vault-pass \
   --check --diff
 
 # 4. Ejecutar provisioning completo
 ansible-playbook ansible/playbooks/site.yml \
-  -i ansible/inventory/hosts.yml \
-  --ask-vault-pass
+  -i ansible/inventory/hosts.yml
 
 # 5. Verificar que k3s está activo
-ssh negri@192.168.1.7 "sudo k3s kubectl get nodes"
+sudo k3s kubectl get nodes
 ```
 
 **Resultado esperado:**

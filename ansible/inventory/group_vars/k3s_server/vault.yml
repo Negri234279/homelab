@@ -1,8 +1,5 @@
 ---
 # !! CIFRA ESTE ARCHIVO: ansible-vault encrypt inventory/group_vars/k3s_server/vault.yml
 #
-# Clave pública SSH del usuario negri-remote (acceso desde el exterior)
-# Genera un par de claves dedicado:
-#   ssh-keygen -t ed25519 -C "negri-remote@rpi5" -f ~/.ssh/negri-remote_ed25519
-# Luego pega aquí el contenido de ~/.ssh/negri-remote_ed25519.pub
-remote_access_user_ssh_pubkey: "ssh-ed25519 AAAAC3Nza... negri-remote@rpi5"
+# Reservado para futuros secrets del grupo k3s_server
+# Ejemplo: remote_access_user_ssh_pubkey, tokens, etc.

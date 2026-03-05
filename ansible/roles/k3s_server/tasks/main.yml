@@ -14,7 +14,3 @@
 - name: k3s_server | Open firewall ports
   ansible.builtin.import_tasks: firewall.yml
   tags: [k3s, firewall]
-
-- name: k3s_server | Create remote access user
-  ansible.builtin.import_tasks: remote_user.yml
-  tags: [k3s, remote-user, ssh]

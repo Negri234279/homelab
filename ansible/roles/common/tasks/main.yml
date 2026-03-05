@@ -15,6 +15,10 @@
   ansible.builtin.import_tasks: kernel.yml
   tags: [kernel]
 
+- name: Common | SSH keys (loopback authorized_keys)
+  ansible.builtin.import_tasks: ssh_keys.yml
+  tags: [ssh, ssh-keys]
+
 - name: Common | SSH hardening
   ansible.builtin.import_tasks: ssh_hardening.yml
   tags: [ssh, hardening]
