@@ -25,6 +25,6 @@ spec:
     - "negri.es"
     - "*.negri.es"
   issuerRef:
-    name: letsencrypt-staging  # ← cambiar a letsencrypt-prod cuando staging funcione
+    name: letsencrypt-prod  # ← cambiar a letsencrypt-prod cuando staging funcione
     kind: ClusterIssuer
     group: cert-manager.io

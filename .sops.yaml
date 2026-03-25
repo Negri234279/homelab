@@ -27,9 +27,9 @@
 #       secretRef:
 #         name: sops-age
 creation_rules:
-  - path_regex: kubernetes/.*secret.*\.yaml$
-    age: >-
-      REEMPLAZA_CON_TU_PUBLIC_KEY_AGE
-  - path_regex: kubernetes/.*vault.*\.yaml$
-    age: >-
-      REEMPLAZA_CON_TU_PUBLIC_KEY_AGE
+  - path_regex: 'kubernetes[\\/].*secret.*\.ya?ml$'
+    encrypted_regex: '^(data|stringData)$'
+    age: age1ge2fy47hv7rgwts0nq5gmgwwtyvp9upv0mh2r789jhshvwkp6ufqajj9tc
+
+  - path_regex: 'kubernetes[\\/].*vault.*\.ya?ml$'
+    age: age1ge2fy47hv7rgwts0nq5gmgwwtyvp9upv0mh2r789jhshvwkp6ufqajj9tc

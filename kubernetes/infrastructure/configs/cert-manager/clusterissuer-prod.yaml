@@ -8,7 +8,7 @@ metadata:
 spec:
   acme:
     server: https://acme-v02.api.letsencrypt.org/directory
-    email: admin@negri.es  # ← cambia a tu email real
+    email: rafalejo01@gmail.com  # ← cambia a tu email real
     privateKeySecretRef:
       name: letsencrypt-prod-account-key
     solvers:
